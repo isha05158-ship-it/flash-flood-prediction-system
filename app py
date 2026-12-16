@@ -1,0 +1,760 @@
+import streamlit as st
+import pandas as pd
+import joblib
+import plotly.express as px
+
+# ==========================================
+# 1. PAGE CONFIGURATION
+# ==========================================
+
+st.set_page_config(
+    page_title="Flash Flood Prediction System",
+    page_icon="🌊",
+    layout="wide"
+)
+
+# ==========================================
+# 2. CUSTOM CSS DESIGN
+# ==========================================
+
+st.markdown("""
+<style>
+
+.stApp {
+    background: linear-gradient(
+        135deg,
+        #eef5ff 0%,
+        #f8fbff 55%,
+        #e9f8f7 100%
+    );
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1450px;
+}
+
+h1, h2, h3 {
+    color: #12304a !important;
+    font-weight: 750 !important;
+}
+
+p, label, .stMarkdown {
+    color: #263b50;
+}
+
+.hero {
+    background: linear-gradient(
+        120deg,
+        #102a43,
+        #075985,
+        #0f766e
+    );
+    padding: 35px;
+    border-radius: 22px;
+    color: white;
+    margin-bottom: 25px;
+    box-shadow: 0 10px 28px rgba(15, 50, 80, 0.18);
+}
+
+.hero h1 {
+    color: white !important;
+    font-size: 36px !important;
+    margin-bottom: 8px;
+}
+
+.hero p {
+    color: #dceeff !important;
+    font-size: 16px;
+}
+
+.section-heading {
+    background: white;
+    border-left: 6px solid #0d9488;
+    padding: 13px 18px;
+    border-radius: 10px;
+    margin-top: 18px;
+    margin-bottom: 15px;
+    box-shadow: 0 3px 12px rgba(30, 64, 100, 0.07);
+}
+
+.section-heading h3 {
+    margin: 0;
+    color: #12304a !important;
+    font-size: 21px;
+}
+
+div[data-testid="stMetric"] {
+    background: white;
+    border: 1px solid #dce9f5;
+    padding: 18px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(30, 64, 100, 0.07);
+}
+
+div[data-testid="stMetricValue"] {
+    color: #075985;
+    font-weight: 800;
+}
+
+.stButton > button {
+    background: linear-gradient(
+        90deg,
+        #075985,
+        #0f766e
+    );
+    color: white;
+    border: none;
+    border-radius: 12px;
+    height: 52px;
+    font-size: 17px;
+    font-weight: 700;
+    transition: 0.3s;
+}
+
+.stButton > button:hover {
+    background: linear-gradient(
+        90deg,
+        #0f766e,
+        #075985
+    );
+    color: white;
+    border: none;
+    transform: translateY(-2px);
+}
+
+div[data-baseweb="select"] > div,
+div[data-baseweb="input"] > div {
+    border-radius: 10px;
+}
+
+.result-card {
+    padding: 22px;
+    border-radius: 16px;
+    background: white;
+    border: 1px solid #dce9f5;
+    text-align: center;
+    box-shadow: 0 5px 18px rgba(30, 64, 100, 0.08);
+}
+
+.result-card h4 {
+    color: #456078;
+    margin: 0 0 10px 0;
+    font-size: 16px;
+}
+
+.result-card h2 {
+    font-size: 30px;
+    margin: 0;
+}
+
+.footer {
+    background: #102a43;
+    padding: 18px;
+    border-radius: 12px;
+    text-align: center;
+    color: white;
+    margin-top: 25px;
+}
+
+.footer p {
+    color: #dceeff;
+    margin: 0;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ==========================================
+# 3. LOAD TRAINED MODEL
+# ==========================================
+
+@st.cache_resource
+def load_model():
+
+    saved_data = joblib.load("flash_flood_model.pkl")
+
+    model = saved_data["model"]
+    imputer = saved_data["imputer"]
+    scaler = saved_data["scaler"]
+    features = list(saved_data["features"])
+
+    return model, imputer, scaler, features
+
+
+try:
+    model, imputer, scaler, features = load_model()
+
+except Exception as e:
+    st.error(f"Model loading failed: {e}")
+    st.stop()
+
+
+
+# ==========================================
+# 4. DASHBOARD HEADER
+# ==========================================
+
+st.title("🌊 Flash Flood Prediction System")
+
+st.subheader(
+    "Early Flood Risk Estimation for Hilly Regions"
+)
+
+st.markdown(
+    "**Machine Learning**  |  "
+    "**Environmental Monitoring**  |  "
+    "**Interactive Analytics**"
+)
+
+st.divider()
+
+
+
+# ==========================================
+# 5. ENVIRONMENTAL INPUT DETAILS
+# ==========================================
+
+st.markdown("""
+<div class="section-heading">
+    <h3>📋 Environmental Input Parameters</h3>
+</div>
+""", unsafe_allow_html=True)
+
+col1, col2, col3 = st.columns(3, gap="large")
+
+
+with col1:
+
+    st.subheader("⛰️ Geographical Details")
+
+    elevation = st.number_input(
+        "Elevation (m)", 0.0, 5000.0, 1200.0
+    )
+
+    slope = st.number_input(
+        "Slope (degrees)", 0.0, 90.0, 25.0
+    )
+
+    drainage = st.number_input(
+        "Drainage Density", 0.0, 100.0, 2.0
+    )
+
+    distance = st.number_input(
+        "Distance from River (km)", 0.0, 50.0, 0.5
+    )
+
+    river = st.number_input(
+        "River Level (m)", 0.0, 20.0, 4.5
+    )
+
+
+with col2:
+
+    st.subheader("🌧️ Rainfall Details")
+
+    rainfall = st.number_input(
+        "Rainfall (mm)", 0.0, 1000.0, 120.0
+    )
+
+    rain3 = st.number_input(
+        "3-Day Rainfall (mm)", 0.0, 2000.0, 220.0
+    )
+
+    rain7 = st.number_input(
+        "7-Day Rainfall (mm)", 0.0, 3000.0, 350.0
+    )
+
+    rain15 = st.number_input(
+        "15-Day Rainfall (mm)", 0.0, 5000.0, 400.0
+    )
+
+    intensity = st.number_input(
+        "Maximum Rain Intensity (mm/h)",
+        0.0, 500.0, 30.0
+    )
+
+
+with col3:
+
+    st.subheader("🌡️ Weather & Soil Details")
+
+    temperature = st.number_input(
+        "Temperature (°C)", -20.0, 60.0, 25.0
+    )
+
+    humidity = st.slider(
+        "Humidity (%)", 0, 100, 90
+    )
+
+    soil = st.slider(
+        "Soil Moisture", 0.0, 1.0, 0.85
+    )
+
+    past_floods = st.number_input(
+        "Past Year Floods", 0, 100, 1
+    )
+
+    month = st.selectbox(
+        "Month",
+        list(range(1, 13)),
+        index=6
+    )
+
+
+land_cover = st.selectbox(
+    "🌳 Select Land Cover",
+    ["Agriculture", "Barren", "Built-up", "Forest"]
+)
+
+
+# ==========================================
+# 6. ENVIRONMENTAL MONITORING
+# ==========================================
+
+st.markdown("""
+<div class="section-heading">
+    <h3>📊 Environmental Monitoring Overview</h3>
+</div>
+""", unsafe_allow_html=True)
+
+st.caption(
+    "Current values are based on manually entered parameters."
+)
+
+kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+
+with kpi1:
+    st.metric(
+        "🌧️ 15-Day Rainfall",
+        f"{rain15:.1f} mm"
+    )
+
+with kpi2:
+    st.metric(
+        "🌊 River Level",
+        f"{river:.2f} m"
+    )
+
+with kpi3:
+    st.metric(
+        "💧 Soil Moisture",
+        f"{soil:.2f}"
+    )
+
+with kpi4:
+    st.metric(
+        "🌡️ Temperature",
+        f"{temperature:.1f} °C"
+    )
+
+
+
+# ==========================================
+# 7. PROFESSIONAL RAINFALL ANALYTICS
+# ==========================================
+
+st.markdown("## 🌧️ Rainfall Analytics")
+st.caption(
+    "Comparison of rainfall measurements across different time periods"
+)
+
+rainfall_data = pd.DataFrame({
+    "Period": ["1 Day", "3 Days", "7 Days", "15 Days"],
+    "Rainfall (mm)": [rainfall, rain3, rain7, rain15]
+})
+
+# Different colours for each period
+rain_colors = {
+    "1 Day": "#38BDF8",
+    "3 Days": "#0EA5E9",
+    "7 Days": "#0D9488",
+    "15 Days": "#075985"
+}
+
+fig = px.bar(
+    rainfall_data,
+    x="Period",
+    y="Rainfall (mm)",
+    color="Period",
+    text="Rainfall (mm)",
+    color_discrete_map=rain_colors,
+    title="Rainfall Distribution"
+)
+
+# Display values above bars
+fig.update_traces(
+    texttemplate="%{y:.1f} mm",
+    textposition="outside",
+    cliponaxis=False,
+    marker_line_width=0,
+    hovertemplate="<b>%{x}</b><br>Rainfall: %{y:.1f} mm<extra></extra>"
+)
+
+# Ensure all four bars are visible
+max_rainfall = max(
+    float(rainfall_data["Rainfall (mm)"].max()),
+    1
+)
+
+fig.update_layout(
+    template="plotly_white",
+    height=430,
+    bargap=0.40,
+    showlegend=False,
+    title={
+        "text": "Rainfall Comparison Across Different Periods",
+        "x": 0.02,
+        "xanchor": "left",
+        "font": {"size": 21, "color": "#12304A"}
+    },
+    xaxis=dict(
+        title="Rainfall Period",
+        showgrid=False,
+        tickfont=dict(size=13, color="#334155")
+    ),
+    yaxis=dict(
+        title="Rainfall (mm)",
+        range=[0, max_rainfall * 1.25],
+        rangemode="tozero",
+        gridcolor="#E5EDF5",
+        zeroline=False,
+        tickfont=dict(size=12, color="#64748B")
+    ),
+    margin=dict(l=35, r=35, t=80, b=45),
+    paper_bgcolor="rgba(0,0,0,0)",
+    plot_bgcolor="white",
+    font=dict(family="Arial", color="#334155")
+)
+
+st.plotly_chart(
+    fig,
+    use_container_width=True,
+    config={"displayModeBar": False}
+)
+
+
+# ==========================================
+# 8. FLOOD PREDICTION
+# ==========================================
+
+st.markdown("""
+<div class="section-heading">
+    <h3>🤖 Machine Learning Prediction</h3>
+</div>
+""", unsafe_allow_html=True)
+
+st.write(
+    "Click below to estimate the flood probability "
+    "using the trained Random Forest model."
+)
+
+if st.button(
+    "🔍 PREDICT FLOOD RISK",
+    use_container_width=True
+):
+
+    land_cover_values = {
+
+        "land_cover_Agriculture":
+            int(land_cover == "Agriculture"),
+
+        "land_cover_Barren":
+            int(land_cover == "Barren"),
+
+        "land_cover_Built-up":
+            int(land_cover == "Built-up"),
+
+        "land_cover_Forest":
+            int(land_cover == "Forest")
+    }
+
+
+    input_values = {
+
+        "elevation_m": elevation,
+        "slope_deg": slope,
+        "drainage_density": drainage,
+        "dist_to_river_km": distance,
+
+        "rainfall_mm": rainfall,
+        "rain_3day_mm": rain3,
+        "rain_7day_mm": rain7,
+        "rain_15day_mm": rain15,
+
+        "max_rain_intensity_mmh": intensity,
+
+        "temperature_c": temperature,
+        "humidity_pct": humidity,
+        "soil_moisture": soil,
+
+        "river_level_m": river,
+        "past_year_floods": past_floods,
+        "month": month,
+
+        **land_cover_values
+    }
+
+
+    missing_features = [
+        feature for feature in features
+        if feature not in input_values
+    ]
+
+
+    if missing_features:
+
+        st.error(
+            "Missing model features: "
+            + ", ".join(missing_features)
+        )
+
+    elif not {0, 1}.issubset(set(model.classes_)):
+
+        st.error(
+            "Model must contain both classes: "
+            "0 (No Flood) and 1 (Flood)."
+        )
+
+    else:
+
+        try:
+
+            input_df = pd.DataFrame(
+                [input_values]
+            )[features]
+
+            processed = imputer.transform(input_df)
+
+            processed = scaler.transform(processed)
+
+            prediction = model.predict(processed)[0]
+
+            probabilities = model.predict_proba(processed)[0]
+
+            no_flood_probability = (
+                probabilities[
+                    list(model.classes_).index(0)
+                ] * 100
+            )
+
+            flood_probability = (
+                probabilities[
+                    list(model.classes_).index(1)
+                ] * 100
+            )
+
+
+            st.session_state["prediction_result"] = {
+
+                "prediction": int(prediction),
+
+                "no_flood_probability":
+                    float(no_flood_probability),
+
+                "flood_probability":
+                    float(flood_probability)
+
+            }
+
+            st.success("Prediction completed successfully!")
+
+        except Exception as e:
+
+            st.error(f"Prediction failed: {e}")
+
+
+# ==========================================
+# 9. DISPLAY PREDICTION RESULTS
+# ==========================================
+
+if "prediction_result" in st.session_state:
+
+    result = st.session_state["prediction_result"]
+
+    st.markdown("""
+    <div class="section-heading">
+        <h3>📊 Flood Prediction Results</h3>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+    result_col1, result_col2 = st.columns(2, gap="large")
+
+    with result_col1:
+
+        st.markdown(f"""
+        <div class="result-card">
+            <h4>✅ No Flood Probability</h4>
+            <h2 style="color:#0d9488;">
+                {result['no_flood_probability']:.2f}%
+            </h2>
+        </div>
+        """, unsafe_allow_html=True)
+
+
+    with result_col2:
+
+        st.markdown(f"""
+        <div class="result-card">
+            <h4>⚠️ Flood Probability</h4>
+            <h2 style="color:#dc4c4c;">
+                {result['flood_probability']:.2f}%
+            </h2>
+        </div>
+        """, unsafe_allow_html=True)
+
+
+    st.write("### Flood Probability Indicator")
+
+    st.progress(
+        result["flood_probability"] / 100
+    )
+
+
+    probability_data = pd.DataFrame({
+
+        "Prediction": [
+            "No Flood",
+            "Flood"
+        ],
+
+        "Probability (%)": [
+            result["no_flood_probability"],
+            result["flood_probability"]
+        ]
+
+    })
+
+
+    probability_fig = px.bar(
+        probability_data,
+        x="Prediction",
+        y="Probability (%)",
+        color="Prediction",
+        text="Probability (%)",
+        color_discrete_map={
+            "No Flood": "#0d9488",
+            "Flood": "#ef4444"
+        },
+        title="Flood vs No Flood Probability"
+    )
+
+    probability_fig.update_traces(
+        texttemplate="%{y:.2f}%",
+        textposition="outside"
+    )
+
+    probability_fig.update_layout(
+        template="plotly_white",
+        height=370,
+        yaxis_range=[0, 110],
+        yaxis_title="Probability (%)",
+        xaxis_title="Prediction",
+        title_font_size=19,
+        title_font_color="#12304a",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        margin=dict(l=20, r=20, t=65, b=20)
+    )
+
+    st.plotly_chart(
+        probability_fig,
+        use_container_width=True
+    )
+
+
+    # Final prediction
+
+    if result["prediction"] == 1:
+
+        st.error(
+            "⚠️ FLOOD PREDICTED"
+        )
+
+    else:
+
+        st.success(
+            "✅ NO FLOOD PREDICTED"
+        )
+
+
+    # Risk level
+
+    st.write("### Estimated Flood Probability Level")
+
+    if result["flood_probability"] >= 70:
+
+        st.error(
+            "🔴 HIGH MODEL-ESTIMATED FLOOD PROBABILITY"
+        )
+
+    elif result["flood_probability"] >= 40:
+
+        st.warning(
+            "🟠 MODERATE MODEL-ESTIMATED FLOOD PROBABILITY"
+        )
+
+    else:
+
+        st.success(
+            "🟢 LOW MODEL-ESTIMATED FLOOD PROBABILITY"
+        )
+
+
+    st.caption(
+        "Note: This is an experimental Machine Learning "
+        "prediction, not an official flood warning."
+    )
+
+
+# ==========================================
+# 10. PROJECT INFORMATION
+# ==========================================
+
+with st.expander("ℹ️ About This Project"):
+
+    st.write("""
+    **Project Title:** Flash Flood Prediction for Hilly
+    Regions Using Multi-Source Data
+
+    **Machine Learning Model:** Random Forest Classifier
+
+    **Preprocessing:** Missing Value Imputation and
+    Standard Scaling
+
+    **Visualization:** Plotly and Streamlit
+
+    **Purpose:** Early estimation of flood probability
+    using environmental and geographical parameters.
+    """)
+
+    st.info(
+        "This prototype uses manually entered values. "
+        "It is not connected to live weather stations "
+        "or real-time river sensors."
+    )
+
+
+# ==========================================
+# 11. FOOTER
+# ==========================================
+
+st.markdown(
+    """
+    <div class="hero">
+        <h1>🌊 Flash Flood Prediction System</h1>
+        <p>
+            Intelligent Early Flood Risk Estimation
+            for Hilly Regions Using Multi-Source Data
+        </p>
+        <p>
+            Machine Learning | Environmental Monitoring |
+            Interactive Analytics
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
